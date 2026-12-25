@@ -40,6 +40,9 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const n = (x) => String(x).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
 const juz = (x) => x === 1 ? 'جزءًا واحدًا' : x === 2 ? 'جزأين' : `${n(x)} ${x <= 10 ? 'أجزاء' : 'جزءًا'}`;
 const says = { not_found: 'لا توجد ختمة بهذا الرمز. راجع الرابط مع من أرسله إليك.', taken: 'حجز شخص آخر هذا الجزء الآن. اختر جزءًا غيره.', not_allowed: 'لا يغيّر هذا إلا القارئ أو من بدأ الختمة.', too_many: 'وصلت إلى الحد المسموح به الآن.', name: 'اكتب اسمك أولًا ليعرف الآخرون من سيقرأ.', network: 'تعذّر الوصول إلى الختمة. تحقق من الإنترنت ثم حاول مرة أخرى.' };
+const titles = { dead: 'ختمة عن', heal: 'ختمة بنية شفاء', need: 'ختمة بنية تيسير أمر', rizq: 'ختمة بنية الرزق والبركة:', group: 'ختمة جماعية:', ramadan: 'ختمة رمضان:', tadabbur: 'ختمة تدبر:' };
+const wishes = { dead: ['رحمه الله', 'رحمها الله'], heal: ['شفاه الله وعافاه', 'شفاها الله وعافاها'], need: ['يسّر الله أمره وفرّج كربه', 'يسّر الله أمرها وفرّج كربها'], rizq: ['وسّع الله رزقه وبارك له', 'وسّع الله رزقها وبارك لها'], group: ['تقبّل الله منكم'], ramadan: ['تقبّل الله صيامكم وقيامكم'], tadabbur: ['رزقكم الله فهم كتابه'] };
+const kind = (k) => (titles[k.kind] ? k.kind : k.kind ? 'group' : 'dead');
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return this[k] ?? null; } }, set(k, v) { this[k] = v; try { localStorage.setItem(k, v); } catch {} } };
 const code = decodeURIComponent(location.hash.slice(1)).trim().toUpperCase(), app = document.getElementById('app');
 let k = null, count = 1, busy = false, msg = '';
@@ -72,7 +75,7 @@ async function act(fn, args) {
   if (busy) return;
   busy = true; msg = ''; draw();
   try { k = await call(fn, args); if (fn === 'khatma_claim') count = 1; }
-  catch (e) { msg = says[e.message] || says.network; try { k = await call('khatma_get', {}); } catch {} }
+  catch (e) { msg = says[e.message] || says.network; try { k = await call('khatma_open', {}); } catch {} }
   busy = false; draw();
 }
 function named() { const v = (document.getElementById('name')?.value ?? '').trim(); store.set('khatma-name', v); if (v) return v; msg = says.name; draw(); document.getElementById('name')?.focus(); return null; }
@@ -83,7 +86,7 @@ function draw() {
   const typed = document.getElementById('name'), focused = document.activeElement === typed && typed, value = typed ? typed.value : store.get('khatma-name') || '';
   const mine = k.parts.filter((p) => p.mine).sort((a, b) => a.done - b.done || a.round - b.round || a.juz - b.juz);
   const el = $(`<div>
-    <h1>ختمة عن ${esc(k.name)}</h1><p>${k.gender === 'f' ? 'رحمها الله' : 'رحمه الله'}</p>${k.note ? `<p>${esc(k.note)}</p>` : ''}
+    <h1>${titles[kind(k)]} ${esc(k.name)}</h1><p>${wishes[kind(k)][k.gender === 'f' ? 1 : 0] ?? wishes[kind(k)][0]}</p>${k.note ? `<p>${esc(k.note)}</p>` : ''}
     <div class="panel"><label for="name">اسمك</label><input id="name" maxlength="40" autocomplete="name" value="${esc(value)}">
       <h2>كم جزءًا ستقرأ؟</h2>
       <div class="count"><button class="soft" data-n="1" aria-label="زيادة" ${count >= 30 ? 'disabled' : ''}>+</button><b aria-live="polite">${n(count)}</b><button class="soft" data-n="-1" aria-label="تقليل" ${count <= 1 ? 'disabled' : ''}>−</button></div>
@@ -108,7 +111,7 @@ function draw() {
 }
 async function refresh() {
   if (busy || document.hidden) return;
-  try { const v = await call('khatma_get', {}); if (busy) return; if (JSON.stringify(v) !== JSON.stringify(k)) { k = v; if (msg === says.network) msg = ''; draw(); } }
+  try { const v = await call('khatma_open', {}); if (busy) return; if (JSON.stringify(v) !== JSON.stringify(k)) { k = v; if (msg === says.network) msg = ''; draw(); } }
   catch (e) { if (!k) { msg = says[e.message] || says.network; draw(); } }
 }
 if (!URL_ || !KEY) { msg = 'هذه الصفحة لم تُفعّل بعد.'; draw(); }
